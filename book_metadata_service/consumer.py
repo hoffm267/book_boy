@@ -1,91 +1,155 @@
-import os
-import json
 import asyncio
-from typing import Optional
-import httpx
-from aio_pika import connect_robust, ExchangeType
-from events import BookCreatedEvent, BookMetadataFetchedEvent, EventPublisher
+import json
+import logging
+import os
 
-RABBITMQ_URL = os.getenv('RABBITMQ_URL', 'amqp://guest:guest@rabbitmq:5672/')
-EXCHANGE = 'book_events'
+from aio_pika import ExchangeType, connect_robust
+from pydantic import ValidationError
+
+from events import (
+    AudiobookChapter,
+    AudiobookCreatedEvent,
+    AudiobookMetadataFetchedEvent,
+    BookCreatedEvent,
+    BookMetadataFetchedEvent,
+    EventPublisher,
+)
+from providers import (
+    fetch_audnexus_audiobook,
+    fetch_google_books_metadata,
+    fetch_openlibrary_metadata,
+)
+
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO"),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("metadata_service")
+
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
+EXCHANGE = "book_events"
+
+
+def _merge_metadata(primary: dict, fallback: dict) -> dict:
+    return {
+        "title": primary.get("title") or fallback.get("title") or "",
+        "total_pages": primary.get("total_pages") or fallback.get("total_pages") or 0,
+        "author": primary.get("author") or fallback.get("author"),
+        "publisher": primary.get("publisher") or fallback.get("publisher"),
+        "cover_url": primary.get("cover_url") or fallback.get("cover_url"),
+    }
 
 
 async def fetch_metadata_from_isbn(isbn: str) -> dict:
-    """Fetch book metadata from OpenLibrary API"""
-    try:
-        async with httpx.AsyncClient(follow_redirects=True) as client:
-            response = await client.get(
-                f"https://openlibrary.org/isbn/{isbn}.json",
-                timeout=10.0
-            )
+    """Fetch book metadata from OpenLibrary, falling back to Google Books for missing fields."""
+    primary = await fetch_openlibrary_metadata(isbn)
 
-            response.raise_for_status()
-            data = response.json()
+    needs_fallback = (
+        not primary.get("title")
+        or not primary.get("total_pages")
+        or not primary.get("author")
+        or not primary.get("cover_url")
+    )
+    if not needs_fallback:
+        return primary
 
-            publisher_data = None
-            if "publishers" in data and len(data["publishers"]) > 0:
-                publisher_data = data["publishers"][0]
-
-            metadata = {
-                'title': data.get("title", ""),
-                'total_pages': data.get("number_of_pages", 0),
-                'publisher': publisher_data,
-            }
-
-            return metadata
-
-    except httpx.HTTPStatusError as e:
-        print(f"HTTP error: {e.response.status_code}")
-        return {}
-    except httpx.RequestError as e:
-        print(f"Request error: {e}")
-        return {}
+    fallback = await fetch_google_books_metadata(isbn)
+    return _merge_metadata(primary, fallback)
 
 
+async def fetch_audiobook_metadata_from_asin(asin: str) -> dict:
+    """Fetch audiobook metadata and chapters via Audnexus."""
+    return await fetch_audnexus_audiobook(asin)
 
-async def process_message(message, publisher):
-    """Process a book.created event"""
-    async with message.process():
+
+async def _handle_book_created(data: dict, publisher: EventPublisher):
+    event = BookCreatedEvent.model_validate(data)
+    logger.info("Processing book_id=%s isbn=%s", event.book_id, event.isbn)
+    metadata = await fetch_metadata_from_isbn(event.isbn)
+
+    if metadata.get("title"):
+        result = BookMetadataFetchedEvent(
+            book_id=event.book_id,
+            isbn=event.isbn,
+            title=metadata["title"],
+            total_pages=int(metadata.get("total_pages") or 0),
+            author=metadata.get("author"),
+            publisher=metadata.get("publisher"),
+            cover_url=metadata.get("cover_url"),
+            success=True,
+        )
+    else:
+        result = BookMetadataFetchedEvent(
+            book_id=event.book_id,
+            isbn=event.isbn,
+            title="",
+            total_pages=0,
+            success=False,
+            error="Failed to fetch metadata from OpenLibrary and Google Books",
+        )
+
+    await publisher.publish("book.metadata_fetched", result)
+
+
+async def _handle_audiobook_created(data: dict, publisher: EventPublisher):
+    event = AudiobookCreatedEvent.model_validate(data)
+    logger.info("Processing audiobook_id=%s asin=%s", event.audiobook_id, event.asin)
+    metadata = await fetch_audiobook_metadata_from_asin(event.asin)
+
+    chapters = [AudiobookChapter(**ch) for ch in (metadata.get("chapters") or [])]
+    has_data = bool(chapters or metadata.get("runtime_length_sec") or metadata.get("narrator"))
+
+    if has_data:
+        result = AudiobookMetadataFetchedEvent(
+            audiobook_id=event.audiobook_id,
+            asin=event.asin,
+            title=metadata.get("title"),
+            author=metadata.get("author"),
+            narrator=metadata.get("narrator"),
+            cover_url=metadata.get("cover_url"),
+            runtime_length_sec=int(metadata.get("runtime_length_sec") or 0),
+            chapters=chapters,
+            success=True,
+        )
+    else:
+        result = AudiobookMetadataFetchedEvent(
+            audiobook_id=event.audiobook_id,
+            asin=event.asin,
+            success=False,
+            error="Failed to fetch audiobook metadata from Audnexus",
+        )
+
+    await publisher.publish("audiobook.metadata_fetched", result)
+
+
+async def process_message(message, publisher: EventPublisher):
+    """Route book.created and audiobook.created events to their respective enrichers."""
+    async with message.process(requeue=False):
         try:
             data = json.loads(message.body)
-            event = BookCreatedEvent.model_validate(data)
+        except json.JSONDecodeError as e:
+            logger.error("Dropping malformed JSON payload: %s", e)
+            return
 
-            print(f"Processing book {event.book_id} with ISBN {event.isbn}")
+        routing_key = getattr(message, "routing_key", None) or (
+            "audiobook.created" if "audiobook_id" in data else "book.created"
+        )
 
-            metadata = await fetch_metadata_from_isbn(event.isbn)
-
-            if metadata and metadata.get('title'):
-                result = BookMetadataFetchedEvent(
-                    book_id=event.book_id,
-                    isbn=event.isbn,
-                    title=metadata.get('title', ''),
-                    total_pages=metadata.get('total_pages', 0),
-                    author=metadata.get('author'),
-                    publisher=metadata.get('publisher'),
-                    success=True
-                )
+        try:
+            if routing_key == "audiobook.created":
+                await _handle_audiobook_created(data, publisher)
             else:
-                result = BookMetadataFetchedEvent(
-                    book_id=event.book_id,
-                    isbn=event.isbn,
-                    title='',
-                    total_pages=0,
-                    success=False,
-                    error='Failed to fetch metadata from OpenLibrary'
-                )
-
-            await publisher.publish('book.metadata_fetched', result)
-
-        except Exception as e:
-            print(f"Error processing message: {e}")
-            raise
+                await _handle_book_created(data, publisher)
+        except ValidationError as e:
+            logger.error("Dropping invalid %s payload: %s", routing_key, e)
 
 
 async def main():
-    print("Metadata service consumer starting...")
+    logger.info("Metadata service consumer starting...")
 
     max_retries = 10
     retry_delay = 2
+    connection = None
 
     for attempt in range(max_retries):
         try:
@@ -93,7 +157,12 @@ async def main():
             break
         except Exception as e:
             if attempt < max_retries - 1:
-                print(f"Failed to connect to RabbitMQ (attempt {attempt + 1}/{max_retries}): {e}")
+                logger.warning(
+                    "Failed to connect to RabbitMQ (attempt %d/%d): %s",
+                    attempt + 1,
+                    max_retries,
+                    e,
+                )
                 await asyncio.sleep(retry_delay)
                 retry_delay = min(retry_delay * 2, 30)
             else:
@@ -108,18 +177,19 @@ async def main():
     exchange = await channel.declare_exchange(
         EXCHANGE,
         ExchangeType.TOPIC,
-        durable=True
+        durable=True,
     )
 
-    queue = await channel.declare_queue('metadata_service_jobs', durable=True)
-    await queue.bind(exchange, routing_key='book.created')
+    queue = await channel.declare_queue("metadata_service_jobs", durable=True)
+    await queue.bind(exchange, routing_key="book.created")
+    await queue.bind(exchange, routing_key="audiobook.created")
 
-    print("Metadata service consumer started, waiting for book.created events...")
+    logger.info("Metadata service consumer started, waiting for book.created & audiobook.created events...")
 
     async with queue.iterator() as queue_iter:
         async for message in queue_iter:
             await process_message(message, publisher)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     asyncio.run(main())

@@ -24,6 +24,7 @@ node_modules/
 __pycache__/
 
 # Go
+api/main
 api/server
 *.exe
 *.exe~

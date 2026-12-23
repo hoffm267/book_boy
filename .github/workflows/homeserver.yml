@@ -1,0 +1,72 @@
+name: Build & Deploy (homeserver)
+
+# Build the three images for amd64 + arm64 → push to GHCR → ask the homeserver repo to redeploy.
+# The server's compose file and nginx config live in the homeserver repo (book_boy/).
+# Needs the variable HOMESERVER_REPO (e.g. hoffm267/homeserver) and the secret
+# HOMESERVER_DISPATCH_TOKEN: a fine-grained token with only "Actions: read and write" on that repo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'api/**'
+      - 'book_metadata_service/**'
+      - 'web/**'
+      - '.github/workflows/homeserver.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: homeserver-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { image: api, context: api }
+          - { image: metadata, context: book_metadata_service }
+          - { image: web, context: web }
+    steps:
+      - uses: actions/checkout@v4
+      - id: name
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.image }}"
+          echo "tags=$repo:${GITHUB_SHA::12},$repo:latest" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          target: production
+          push: true
+          # amd64: the Windows standby / an Intel Mac. arm64: an Apple Silicon Mac.
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.name.outputs.tags }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    needs: build
+    if: vars.HOMESERVER_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger homeserver deploy
+        env:
+          GH_TOKEN: ${{ secrets.HOMESERVER_DISPATCH_TOKEN }}
+          REPO: ${{ vars.HOMESERVER_REPO }}
+        run: |
+          gh workflow run deploy.yml -R "$REPO" --ref main
+          echo "### 🏠 Asked $REPO to redeploy (book_boy ${GITHUB_SHA::12})" >> "$GITHUB_STEP_SUMMARY"

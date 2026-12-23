@@ -1,0 +1,23 @@
+meta {
+  name: LinkBook
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/progress/1/book
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  { "book_id": 1 }
+}
+
+settings {
+  encodeUrl: true
+}

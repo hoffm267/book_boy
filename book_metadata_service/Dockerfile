@@ -20,11 +20,10 @@ COPY --from=builder /opt/venv /opt/venv
 
 COPY events.py .
 COPY consumer.py .
+COPY providers/ providers/
 
 ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1
-
-EXPOSE 8000
 
 CMD ["python", "consumer.py"]
 
@@ -36,6 +35,7 @@ COPY --from=builder /opt/venv /opt/venv
 
 COPY events.py .
 COPY consumer.py .
+COPY providers/ providers/
 
 ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1
@@ -43,7 +43,5 @@ ENV PYTHONUNBUFFERED=1
 RUN adduser -D -u 1000 appuser 2>/dev/null || true && \
     chown -R appuser:appuser /app 2>/dev/null || true
 USER appuser
-
-EXPOSE 8000
 
 CMD ["python", "consumer.py"]

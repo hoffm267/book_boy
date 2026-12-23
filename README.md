@@ -104,6 +104,8 @@ docker compose exec web bun run typecheck
 ```bash
 POST /auth/register
 POST /auth/login
+POST /auth/demo
+GET  /auth/me      # requires Authorization header
 ```
 
 ### Endpoints
@@ -115,25 +117,26 @@ All endpoints require `Authorization: Bearer <token>` header.
 - `POST /books` - Create book (ISBN auto-fills metadata via worker)
 - `PUT /books/:id` - Update book
 - `DELETE /books/:id` - Delete book
-- `GET /books/search?title=...` - Fuzzy search
+- `GET /books/search?q=...` - Fuzzy search of the shared catalog
+- `GET /books/search/external?q=...` - Search OpenLibrary
 
 **Audiobooks**
 - `GET /audiobooks` - List all audiobooks
 - `POST /audiobooks` - Create audiobook
 - `PUT /audiobooks/:id` - Update audiobook
 - `DELETE /audiobooks/:id` - Delete audiobook
-- `GET /audiobooks/search?title=...` - Fuzzy search
+- `GET /audiobooks/search?q=...` - Fuzzy search of the shared catalog
+- `GET /audiobooks/search/external?q=...` - Search Audible
 
 **Progress Tracking**
-- `GET /progress` - List user's progress
-- `GET /progress/enriched` - List with full book/audiobook data (single query)
+- `GET /progress` - List user's progress with full book/audiobook data (alias: `/progress/enriched`)
+- `GET /progress/:id` - Get one progress entry
 - `POST /progress` - Create progress entry
-- `PUT /progress/:id` - Update progress (auto-converts page ↔ time)
+- `PATCH /progress/:id/page` - Update by page (auto-converts to audiobook time)
+- `PATCH /progress/:id/time` - Update by audiobook time (auto-converts to page)
+- `PATCH /progress/:id/book` - Link a book
+- `PATCH /progress/:id/audiobook` - Link an audiobook
 - `DELETE /progress/:id` - Delete progress
-
-**Tracking**
-- `POST /tracking/start` - Create book/audiobook + progress in one call
-- `GET /tracking/current` - Get current reading list with enriched data
 
 **Real-time**
 - `GET /events?token=<jwt>` - SSE stream for metadata updates
@@ -169,26 +172,23 @@ curl -X POST http://localhost:8080/progress \
   -H "Content-Type: application/json" \
   -d '{"book_id":1,"audiobook_id":1,"book_page":90}'
 
-# Response: {"id":1,"book_id":1,"audiobook_id":1,"book_page":90,"audiobook_time":"02:24:30"}
+# Response: {"id":1,"book_id":1,"audiobook_id":1,"book_page":90,"audiobook_time":"02:23:42",...}
 
 # Update progress - audiobook time auto-calculated
-curl -X PUT http://localhost:8080/progress/1 \
+curl -X PATCH http://localhost:8080/progress/1/page \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"book_page":135}'
+  -d '{"page":135}'
 
-# Response: {"book_page":135,"audiobook_time":"03:36:45","completion_percent":75}
+# Response: {"book_page":135,"audiobook_time":"03:36:21","completion_percent":75,...}
 ```
 
 ---
 
 ## Environment Variables
 
-### Local Development (docker-compose.yml)
+No `.env` file needed for local dev — docker-compose has sensible defaults baked in. If you want to override anything, create a `.env` file:
 
-**No `.env` file needed!** docker-compose has sensible defaults for local development.
-
-Optional: Create `.env` to override defaults:
 ```bash
 JWT_SECRET=my-custom-secret
 DB_PASSWORD=my-custom-password
@@ -226,7 +226,7 @@ DB_PASSWORD=my-custom-password
 book_boy/
 ├── api/                        # Go REST API
 │   ├── cmd/server/            # Entry point
-│   ├── internal/              # Services, repos, controllers
+│   ├── internal/              # Feature packages (auth, catalog, progress) + platform
 │   └── bruno/                 # API test collections
 ├── web/                       # React frontend
 │   └── src/
@@ -244,7 +244,7 @@ book_boy/
 ```bash
 # Requires containers running: docker compose up -d
 docker compose exec api go test ./...
-docker compose exec api go test -v ./internal/service
+docker compose exec api go test -v ./internal/progress
 docker compose exec api go test -cover ./...
 ```
 

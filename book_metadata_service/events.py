@@ -1,7 +1,11 @@
 import json
-from aio_pika import connect_robust, Message, DeliveryMode, ExchangeType
+import logging
+from typing import List, Optional
+
+from aio_pika import DeliveryMode, ExchangeType, Message
 from pydantic import BaseModel
-from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 
 class BookCreatedEvent(BaseModel):
@@ -17,6 +21,32 @@ class BookMetadataFetchedEvent(BaseModel):
     total_pages: int
     author: Optional[str] = None
     publisher: Optional[str] = None
+    cover_url: Optional[str] = None
+    success: bool = True
+    error: Optional[str] = None
+
+
+class AudiobookChapter(BaseModel):
+    title: str
+    start_sec: int
+    length_sec: int
+
+
+class AudiobookCreatedEvent(BaseModel):
+    audiobook_id: int
+    asin: str
+    created_at: str
+
+
+class AudiobookMetadataFetchedEvent(BaseModel):
+    audiobook_id: int
+    asin: str
+    title: Optional[str] = None
+    author: Optional[str] = None
+    narrator: Optional[str] = None
+    cover_url: Optional[str] = None
+    runtime_length_sec: int = 0
+    chapters: List[AudiobookChapter] = []
     success: bool = True
     error: Optional[str] = None
 
@@ -33,23 +63,21 @@ class EventPublisher:
         self.exchange = await self.channel.declare_exchange(
             self.exchange_name,
             ExchangeType.TOPIC,
-            durable=True
+            durable=True,
         )
 
     async def publish(self, routing_key: str, event: BaseModel):
+        if self.exchange is None:
+            raise RuntimeError("EventPublisher.setup() must be called before publishing")
+
         body = json.dumps(event.model_dump()).encode()
         message = Message(
             body,
             delivery_mode=DeliveryMode.PERSISTENT,
-            content_type='application/json'
+            content_type="application/json",
         )
-
-        #TODO fix this
-        if self.exchange is None:
-            return
-        
         await self.exchange.publish(message, routing_key=routing_key)
-        print(f"Published event: {routing_key}")
+        logger.info("Published event %s", routing_key)
 
     async def close(self):
         if self.channel:

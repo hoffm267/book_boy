@@ -11,8 +11,6 @@ services:
       - '5432:5432'
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./api/internal/db/migrations/001_wipe_and_recreate_schema.sql:/docker-entrypoint-initdb.d/01_init.sql
-      - ./api/internal/db/migrations/002_seed_demo_account.sql:/docker-entrypoint-initdb.d/02_seed.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -59,8 +57,6 @@ services:
       dockerfile: Dockerfile
       target: development
     container_name: book-boy-metadata-service
-    ports:
-      - '8000:8000'
     restart: unless-stopped
     environment:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
@@ -98,7 +94,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-postgres}
       DB_SSLMODE: disable
-      BOOK_METADATA_SERVICE_URL: http://book-metadata-service:8000
       REDIS_URL: redis:6379
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       DEMO_USER_EMAIL: demo@bookboy.app

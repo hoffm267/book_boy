@@ -1,19 +1,23 @@
-import { useState, useEffect } from 'react'
-import Auth from './components/Auth'
-import Dashboard from './components/Dashboard'
-import { AuthProvider } from './AuthContext'
-import type { User, AuthResponse } from './types'
+import { useEffect, useState } from 'react'
+import { AuthProvider } from './features/auth/AuthContext'
+import { AuthPage } from './features/auth/AuthPage'
+import { Dashboard } from './features/library/Dashboard'
+import type { AuthResponse, User } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL || '/api'
 
 function App() {
-  const [token, setToken] = useState<string | null>(localStorage.getItem('token'))
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'))
   const [user, setUser] = useState<User | null>(null)
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
-      setUser(JSON.parse(storedUser))
+      try {
+        setUser(JSON.parse(storedUser) as User)
+      } catch {
+        localStorage.removeItem('user')
+      }
     }
   }, [])
 
@@ -34,7 +38,7 @@ function App() {
   return (
     <div className="container">
       {!token || !user ? (
-        <Auth onLogin={handleLogin} apiUrl={API_URL} />
+        <AuthPage onLogin={handleLogin} apiUrl={API_URL} />
       ) : (
         <AuthProvider token={token} user={user} apiUrl={API_URL} onLogout={handleLogout}>
           <Dashboard />

@@ -1,0 +1,23 @@
+meta {
+  name: LinkAudiobook
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/progress/1/audiobook
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  { "audiobook_id": 1 }
+}
+
+settings {
+  encodeUrl: true
+}

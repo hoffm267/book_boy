@@ -1,0 +1,23 @@
+meta {
+  name: SearchExternal
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/books/search/external?q=Dune
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+params:query {
+  q: Dune
+}
+
+settings {
+  encodeUrl: true
+}
