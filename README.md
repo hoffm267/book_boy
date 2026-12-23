@@ -198,7 +198,7 @@ DB_PASSWORD=my-custom-password
 
 ## Deployment
 
-**Production**: Deployed on AWS EC2 with GitHub Actions CI/CD
+**Production**: Self-hosted. GitHub Actions builds the images, pushes them to GHCR, and triggers a redeploy on the homeserver
 
 **Production URLs:**
 - **Frontend**: https://bookboy.app
@@ -215,7 +215,7 @@ DB_PASSWORD=my-custom-password
 - **Queue**: RabbitMQ 3
 - **Metadata Service**: Python 3.12
 - **Web Server**: Nginx (production)
-- **Deployment**: Docker multi-stage builds, AWS EC2, GitHub Actions
+- **Deployment**: Docker multi-stage builds, GitHub Actions, GHCR, self-hosted
 - **Testing**: Go test, Bruno API collections
 
 ---

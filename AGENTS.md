@@ -45,7 +45,7 @@ API (Go 1.24 + Gin, port 8080) ──▶ PostgreSQL 14 (pg_trgm)
   - `src/features/auth/` — `AuthContext`, `AuthPage`
   - `src/features/library/` — `Dashboard`, `ProgressCard` (inline live switch preview + SSE shimmer), `AddBookModal` (Search / By ISBN / Manual), `AddAudiobookModal`, `EditBookModal`
 - **`book_metadata_service/`** — Python 3.12 async RabbitMQ consumer (`consumer.py`, `events.py`, `providers/openlibrary.py`, `providers/google_books.py`, `providers/audnexus.py`, `tests/test_consumer.py`). Pure event worker (no HTTP server).
-- **`.github/workflows/`** — `ci.yml` (Go race tests, Python unit tests, Web typecheck/build) + reusable `_deploy-service.yml` invoked by `deploy-{api,web,metadata}.yml`.
+- **`.github/workflows/`** — `ci.yml` (Go race tests, Python unit tests, Web typecheck/build) + `homeserver.yml` (on push to `main`: multi-arch images to GHCR, then triggers a redeploy in the homeserver repo).
 
 ## Domain Model & Core Invariants
 
