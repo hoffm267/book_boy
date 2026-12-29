@@ -1,6 +1,6 @@
 # Book Boy
 
-> Cross-format reading tracker that synchronizes progress between physical books and audiobooks
+> Cross-format reading tracker that synchronizes progress between books and audiobooks
 
 Never lose your place when switching between reading and listening.
 
@@ -10,7 +10,7 @@ Never lose your place when switching between reading and listening.
 
 Book Boy automatically converts between book pages and audiobook timestamps, enabling seamless format switching.
 
-**Example**: You've read to page 150 of a 300-page book. Book Boy calculates you're at 4:59:00 in the 10-hour audiobook. Switch to your commute, start listening at 4:59:00, then pick up your physical book later at the exact page where you left off.
+**Example**: You've read to page 150 of a 300-page book. Book Boy calculates you're at 4:59:00 in the 10-hour audiobook. Switch to your commute, start listening at 4:59:00, then pick up your book later at the exact page where you left off.
 
 ### Key Features
 

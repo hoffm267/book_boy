@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Book Boy** is a cross-format reading tracker that synchronizes reading progress between physical books and audiobooks.
+**Book Boy** is a cross-format reading tracker that synchronizes reading progress between books and audiobooks.
 
 This is a **personal project and distributed-systems / infrastructure learning platform** — the multi-service, event-driven architecture is intentional. Prefer keeping the architectural building blocks (API, async worker, message queue, cache, SSE, reverse proxy) while keeping each piece clean, idiomatic, and free of accidental complexity.
 
