@@ -50,7 +50,7 @@ export function AuthPage({ onLogin, apiUrl }: AuthPageProps) {
     <div className="auth-shell">
       <div className="auth-hero">
         <h1>Book Boy</h1>
-        <p>Switch seamlessly between physical books and audiobooks without losing your place.</p>
+        <p>Switch seamlessly between books and audiobooks without losing your place.</p>
       </div>
 
       <div className="card auth-card">

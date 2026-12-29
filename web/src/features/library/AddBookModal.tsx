@@ -150,7 +150,7 @@ export function AddBookModal({
 
   return (
     <Modal
-      title={linkingToProgressId ? 'Link Physical Book' : 'Add Physical Book'}
+      title={linkingToProgressId ? 'Link Book' : 'Add Book'}
       onClose={onClose}
     >
       <div className="modal-tabs" role="tablist">

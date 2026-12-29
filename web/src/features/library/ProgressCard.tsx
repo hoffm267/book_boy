@@ -100,7 +100,7 @@ export function ProgressCard({
       } else if (activeMode === 'time' && audiobook) {
         await onUpdateTime(item.id, draftTime)
         onNotify(
-          previewPage ? `Saved! Open physical book to page ${previewPage}` : `Updated time to ${draftTime}`,
+          previewPage ? `Saved! Open book to page ${previewPage}` : `Updated time to ${draftTime}`,
           'success'
         )
       }
@@ -173,9 +173,9 @@ export function ProgressCard({
         <div className="book-meta">
           <div className="badge-row">
             {isSynced ? (
-              <span className="badge badge-synced">Cross-Format Synced</span>
+              <span className="badge badge-synced">Book + Audiobook</span>
             ) : book ? (
-              <span className="badge badge-book">Physical Book</span>
+              <span className="badge badge-book">Book</span>
             ) : (
               <span className="badge badge-audio">Audiobook</span>
             )}
@@ -416,7 +416,7 @@ export function ProgressCard({
           {previewPage !== null && (
             <div className="live-preview">
               <div>
-                <span className="preview-kicker">Open physical book to</span>
+                <span className="preview-kicker">Open book to</span>
                 <strong className="preview-value">Page {previewPage}</strong>
               </div>
               <button
