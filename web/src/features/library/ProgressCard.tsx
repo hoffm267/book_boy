@@ -273,7 +273,7 @@ export function ProgressCard({
               onClick={() => setDrawerOpen(true)}
               className="btn btn-primary btn-sm"
             >
-              {isSynced ? 'Switch / Update' : 'Update'}
+              Update
             </button>
 
             {confirmDelete ? (
@@ -457,7 +457,7 @@ export function ProgressCard({
                 disabled={saving}
                 onClick={handleSave}
               >
-                {saving ? 'Saving...' : 'Save Sync'}
+                {saving ? 'Saving...' : 'Save'}
               </button>
             </div>
           </div>
