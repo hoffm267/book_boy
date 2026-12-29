@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Book Boy** ([bookboy.app](https://bookboy.app)) is a cross-format reading tracker that synchronizes reading progress between physical books and audiobooks.
+**Book Boy** is a cross-format reading tracker that synchronizes reading progress between physical books and audiobooks.
 
 This is a **personal project and distributed-systems / infrastructure learning platform** — the multi-service, event-driven architecture is intentional. Prefer keeping the architectural building blocks (API, async worker, message queue, cache, SSE, reverse proxy) while keeping each piece clean, idiomatic, and free of accidental complexity.
 
@@ -37,7 +37,7 @@ API (Go 1.24 + Gin, port 8080) ──▶ PostgreSQL 14 (pg_trgm)
   - `internal/catalog/` — shared books & audiobooks, Redis-cached OpenLibrary & Audible search, and `MetadataConsumer` (DLQ-backed)
   - `internal/progress/` — user-owned progress, symmetric conversion math (`conversion.go`), ownership checks, service-level orphan cleanup
   - `bruno/` — Bruno API test collections (`local` environment)
-- **`web/`** — TypeScript + React 18 SPA (Vite + Bun; Nginx with SSL in prod, `web/nginx-ssl.conf`):
+- **`web/`** — TypeScript + React 18 SPA (Vite + Bun; Nginx in prod):
   - `src/types/` — lowercase domain types matching Go API 1:1
   - `src/api/` — typed API modules (`client.ts`, `auth.ts`, `catalog.ts`, `progress.ts`)
   - `src/hooks/` — `useProgress` and `useMetadataEvents` (SSE hook with safe reconnects)
@@ -95,15 +95,15 @@ cd web && bun run typecheck && bun run build
 make debug
 ```
 
+## Deployment
+
+- **Current target: the homeserver, reached over Tailscale only.** Pushing to `main` builds the images to GHCR (`homeserver.yml`). The server's compose file, `nginx.conf` and Tailscale routes live in the separate `homeserver` repo.
+- **Not in use for now: AWS and the `bookboy.app` domain.** Don't plan work around them. `docker-compose.production.yml` (ECR images) and `web/nginx-ssl.conf` (`bookboy.app` certificates) are left over from that setup.
+
 ## Next Planned Step
 
-- **Terraform Phase 1 (`infra/`)** — Codify the existing AWS setup at ~$0 extra cost:
-  - Remote S3 state backend with native lockfile (`use_lockfile = true`)
-  - Security Groups (lock down public RabbitMQ port `15672`)
-  - ECR repositories (`book_boy`, `book-boy-web`, `book-metadata-service`) + image lifecycle policies
-  - GitHub Actions OIDC provider + least-privilege deploy IAM role (replacing static AWS access keys)
-  - `terraform import` existing EC2 Graviton instance + Elastic IP + DNS
-- **Follow-ups**: Zero-SSH deploys via AWS SSM Run Command + SSM Parameter Store (`SecureString`), then structured logging (`log/slog`) + Prometheus/Grafana observability.
+- Get the app running on the homeserver over Tailscale.
+- **Follow-up**: structured logging (`log/slog`) + Prometheus/Grafana observability.
 
 ## Guidelines for Agents
 

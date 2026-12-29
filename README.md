@@ -2,8 +2,6 @@
 
 > Cross-format reading tracker that synchronizes progress between physical books and audiobooks
 
-**Live Demo**: [bookboy.app](https://bookboy.app)
-
 Never lose your place when switching between reading and listening.
 
 ---
@@ -198,11 +196,7 @@ DB_PASSWORD=my-custom-password
 
 ## Deployment
 
-**Production**: Self-hosted. GitHub Actions builds the images, pushes them to GHCR, and triggers a redeploy on the homeserver
-
-**Production URLs:**
-- **Frontend**: https://bookboy.app
-- **API**: https://api.bookboy.app
+**Production**: Self-hosted. GitHub Actions builds the images, pushes them to GHCR, and triggers a redeploy on the homeserver. It is reachable only over Tailscale for now; there is no public URL.
 
 ---
 
